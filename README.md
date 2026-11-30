@@ -10,32 +10,13 @@
 
 ## 界面预览
 
-以下截图来自 Android 应用实际运行界面（Pixel 7 尺寸，测试环境使用占位 API 地址）。
+以下截图来自 Android 应用实际运行界面。
 
 <table>
   <tr>
-    <td width="33%" align="center"><img src="mobile/web-react/preview/02-img2img.png" width="230" alt="图生图与参考图上传"><br><b>图生图</b><br><sub>拖放式参考图上传、缩略图网格、参考图压缩</sub></td>
-    <td width="33%" align="center"><img src="mobile/web-react/preview/01-home.png" width="230" alt="文生图主界面"><br><b>文生图</b><br><sub>提示词、1K/2K/4K、7 种比例 + 自定义、数量与质量</sub></td>
-    <td width="33%" align="center"><img src="mobile/web-react/preview/03-settings.png" width="230" alt="连接设置"><br><b>连接设置</b><br><sub>地址与密钥、模型探测结果就地反馈</sub></td>
+    <td width="33%" align="center"><img src="mobile/web-react/preview/01-home.png" width="230" alt="文生图主界面"><br><br><sub>提示词、1K/2K/4K、7 种比例 + 自定义、数量与质量</sub></td>
   </tr>
 </table>
-
-<table>
-  <tr>
-    <td width="33%" align="center"><img src="mobile/web-react/preview/06-model-picker.png" width="230" alt="模型选择"><br><b>模型选择</b><br><sub>探测后可选的模型列表，手机以底部面板展开</sub></td>
-    <td width="33%" align="center"><img src="mobile/web-react/preview/04-progress.png" width="230" alt="并行生成进度"><br><b>并行生成</b><br><sub>选 N 张即并发 N 个请求，按完成张数推进度</sub></td>
-    <td width="33%" align="center"><img src="mobile/web-react/preview/05-results.png" width="230" alt="生成结果与历史"><br><b>结果与状态</b><br><sub>完成后就地提示，结果与历史可预览、保存</sub></td>
-  </tr>
-</table>
-
-<details>
-<summary>启动图标（旧版扁平 / 圆角遮罩 / 圆形遮罩）</summary>
-
-<p align="center"><img src="mobile/web-react/preview/07-icon.png" width="420" alt="应用图标"></p>
-
-图标为自适应图标，主图完整落在安全圆内，适配 Android 8+ 的各种遮罩；Android 13+ 另有主题图标。
-
-</details>
 
 ---
 
