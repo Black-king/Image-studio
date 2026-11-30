@@ -8,6 +8,37 @@
 
 ---
 
+## 界面预览
+
+以下截图来自 Android 应用实际运行界面（Pixel 7 尺寸，测试环境使用占位 API 地址）。
+
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="mobile/web-react/preview/02-img2img.png" width="230" alt="图生图与参考图上传"><br><b>图生图</b><br><sub>拖放式参考图上传、缩略图网格、参考图压缩</sub></td>
+    <td width="33%" align="center"><img src="mobile/web-react/preview/01-home.png" width="230" alt="文生图主界面"><br><b>文生图</b><br><sub>提示词、1K/2K/4K、7 种比例 + 自定义、数量与质量</sub></td>
+    <td width="33%" align="center"><img src="mobile/web-react/preview/03-settings.png" width="230" alt="连接设置"><br><b>连接设置</b><br><sub>地址与密钥、模型探测结果就地反馈</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="mobile/web-react/preview/06-model-picker.png" width="230" alt="模型选择"><br><b>模型选择</b><br><sub>探测后可选的模型列表，手机以底部面板展开</sub></td>
+    <td width="33%" align="center"><img src="mobile/web-react/preview/04-progress.png" width="230" alt="并行生成进度"><br><b>并行生成</b><br><sub>选 N 张即并发 N 个请求，按完成张数推进度</sub></td>
+    <td width="33%" align="center"><img src="mobile/web-react/preview/05-results.png" width="230" alt="生成结果与历史"><br><b>结果与状态</b><br><sub>完成后就地提示，结果与历史可预览、保存</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary>启动图标（旧版扁平 / 圆角遮罩 / 圆形遮罩）</summary>
+
+<p align="center"><img src="mobile/web-react/preview/07-icon.png" width="420" alt="应用图标"></p>
+
+图标为自适应图标，主图完整落在安全圆内，适配 Android 8+ 的各种遮罩；Android 13+ 另有主题图标。
+
+</details>
+
+---
+
 ## 功能
 
 **桌面版（`server.js`）**
@@ -112,12 +143,6 @@ npm run dev      # 浏览器里调试界面
 npm run build    # 写入 mobile/android/app/src/main/assets/www
 ```
 
-### 为什么打包成 IIFE
-
-WebView 通过 `file:///android_asset/www/index.html` 加载页面，**ES module 在 `file://` 下会被 CORS 拦截**（界面白屏）。因此 `vite.config.js` 固定为「单个 IIFE 包 + 内联 CSS + `?v=<内容哈希>`」，避免模块加载失败与 WebView 缓存旧包。
-
----
-
 ## API 约定
 
 桌面版服务转发到：
@@ -159,28 +184,10 @@ WebView 通过 `file:///android_asset/www/index.html` 加载页面，**ES module
 ## 安全与隐私
 
 - **仓库内不含任何密钥**。密钥只保存在本地：桌面版在 `data/config.json`，Android 版在 WebView 的 localStorage。
-- 以下内容已在 `.gitignore` 中排除，请勿提交：
-  - `data/config.json`、`data/history.json`、`.env*`、`*.keystore`、`*.jks`、`*.pem`
-  - `outputs/`、生成图片、`*.apk`、`*.aab`
-  - 构建缓存与工具链：`.gradle-local/`、`android-build-temp/`、`.toolchain/`、`node_modules/`、`build/`
-- 提交前建议自查：
-
-```powershell
-git status --porcelain -uall
-git grep -nEi "sk-[A-Za-z0-9]{20,}|api[_-]?key" -- . ":(exclude)package-lock.json"
-```
-
-若你曾把密钥写进任何被跟踪的文件，**先在服务商后台吊销该密钥**，再做清理（git 历史同样需要重写）。
-
----
 
 ## 常见问题
 
 **页面打不开**：确认 `node server.js` 在运行，端口与访问地址一致。
-
-**`Upstream request failed`**：上游返回失败，常见于密钥无权限、账号池无可用账号、尺寸不被支持（2K/4K / 自定义）、参考图被拒。先把尺寸改成 `auto` 或 `1024x1024`、数量改 1 再试。
-
-**选了多张却只出 1 张**：部分中转忽略 `n`。Android 版已改为本地并发单张请求，不受此限制。
 
 **生成很慢**：图片生成本身上游排队，几十秒到几分钟都正常；2K/4K 与多参考图更慢。
 
