@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Layout, LayoutContent, LayoutHeader, HStack, VStack, StackItem} from '@astryxdesign/core/Layout';
+import {Layout, LayoutContent, LayoutHeader, LayoutPanel, HStack, VStack, StackItem} from '@astryxdesign/core/Layout';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {IconButton} from '@astryxdesign/core/IconButton';
@@ -13,7 +13,6 @@ import {FileInput} from '@astryxdesign/core/FileInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Grid} from '@astryxdesign/core/Grid';
 import {Card} from '@astryxdesign/core/Card';
-import {Section} from '@astryxdesign/core/Section';
 import {Divider} from '@astryxdesign/core/Divider';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
@@ -23,6 +22,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {Thumbnail} from '@astryxdesign/core/Thumbnail';
 import {Lightbox} from '@astryxdesign/core/Lightbox';
 import {BottomSheet} from '@astryxdesign/core/BottomSheet';
+import {useMediaQuery} from '@astryxdesign/core/hooks';
 
 import {
   Cog6ToothIcon as SettingsIcon,
@@ -34,6 +34,7 @@ import {
   CheckCircleIcon,
   ExclamationCircleIcon,
   AdjustmentsHorizontalIcon,
+  ArrowTopRightOnSquareIcon,
 } from '@heroicons/react/24/outline';
 import {
   clampCount,
@@ -66,6 +67,11 @@ const PROMPT_PLACEHOLDERS = {
   image: '例如：保持参考图主体与构图，改成月球基地场景，增强真实材质和柔和边缘光',
 };
 
+// Desktop keeps the workspace in two regions: the generation column on the
+// start side, history in a fixed panel on the end side. Narrow screens collapse
+// to a single scrolling column, and settings open as a sheet instead of a panel.
+const DESKTOP_QUERY = '(min-width: 1080px)';
+
 export default function EditorPage() {
   const initialConfig = useMemo(() => loadConfig(), []);
   const [config, setConfig] = useState(initialConfig);
@@ -74,6 +80,7 @@ export default function EditorPage() {
   const [modelStatus, setModelStatus] = useState(undefined);
   const [isSecretVisible, setIsSecretVisible] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(!initialConfig.apiKey);
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
 
   const [mode, setMode] = useState('text');
   const [textPrompt, setTextPrompt] = useState('');
@@ -122,6 +129,12 @@ export default function EditorPage() {
 
   useEffect(() => () => clearInterval(progressTimer.current), []);
 
+  // A sheet that is open while the viewport grows past the desktop breakpoint
+  // would sit on top of the inline settings panel; close it instead.
+  useEffect(() => {
+    if (isDesktop) setIsSettingsOpen(false);
+  }, [isDesktop]);
+
   function notify(body, type = 'info') {
     setNotice({body, type, id: Date.now()});
   }
@@ -164,7 +177,7 @@ export default function EditorPage() {
   function handleSaveConfig() {
     saveConfig();
     setIsSettingsOpen(false);
-    notify('配置已保存到手机本地');
+    notify('配置已保存到这台设备的本地存储');
   }
 
   async function handleDetectModels() {
@@ -226,7 +239,7 @@ export default function EditorPage() {
     });
   }
 
-  function startProgress(label, detail, { isBatched = false } = {}) {
+  function startProgress(label, detail, {isBatched = false} = {}) {
     clearInterval(progressTimer.current);
     setProgress({label: '准备请求', percent: 4, detail});
     // Batched runs are driven by settled-request events; a time estimate would
@@ -286,7 +299,7 @@ export default function EditorPage() {
     );
 
     try {
-      const result = await runGeneration(request, references, ({ settled, total, images }) => {
+      const result = await runGeneration(request, references, ({settled, total, images}) => {
         const percent = Math.round((settled / total) * 100);
         setProgress({
           label: `并行生成 ${settled}/${total}`,
@@ -361,24 +374,406 @@ export default function EditorPage() {
     notify('历史已清空');
   }
 
+  // -------- Connection settings, shared by the panel and the phone sheet --------
+
+  const settingsForm = (
+    <VStack gap={4}>
+      <TextInput
+        label="API 地址"
+        value={config.baseUrl}
+        onChange={value => setConfig({...config, baseUrl: value})}
+        placeholder={DEFAULT_CONFIG.baseUrl}
+        autoComplete="off"
+        autoCapitalize="off"
+        inputMode="url"
+        enterKeyHint="next"
+        onEnter={handleDetectModels}
+      />
+      <InputGroup label="API 密钥">
+        <TextInput
+          label="API 密钥"
+          isLabelHidden
+          type={isSecretVisible ? 'text' : 'password'}
+          value={config.apiKey}
+          onChange={value => setConfig({...config, apiKey: value})}
+          autoComplete="off"
+          autoCapitalize="off"
+          enterKeyHint="go"
+          onEnter={handleDetectModels}
+        />
+        <IconButton
+          label={isSecretVisible ? '隐藏密钥' : '显示密钥'}
+          icon={isSecretVisible ? <EyeSlashIcon /> : <EyeIcon />}
+          variant="ghost"
+          onClick={() => setIsSecretVisible(value => !value)}
+        />
+      </InputGroup>
+
+      <VStack gap={2}>
+        {canPickModel ? (
+          <Selector
+            label="模型"
+            options={modelOptions}
+            value={config.model}
+            onChange={value => value && setConfig({...config, model: value})}
+            hasSearch={modelOptions.length > 8}
+            searchPlaceholder="搜索模型..."
+            placeholder="先检测模型"
+            // On phones the anchored popover mis-positions itself inside the
+            // Android WebView, so the list rises as the selector's own sheet
+            // instead; wider screens keep the inline anchored list.
+            presentation={isCoarsePointer ? 'bottom-sheet' : 'popover'}
+            placement="below"
+            description="检测后可在这里直接选择下拉列表中的模型"
+            status={modelStatus}
+          />
+        ) : (
+          <TextInput
+            label="模型"
+            value={config.model}
+            onChange={value => setConfig({...config, model: value})}
+            autoComplete="off"
+            autoCapitalize="off"
+            description="检测到可用模型后，这里会变成下拉选择"
+            status={modelStatus}
+          />
+        )}
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Button label="检测模型" variant="secondary" size="sm" isLoading={isDetecting} onClick={handleDetectModels} />
+          {canPickModel && <Text type="supporting">共 {modelOptions.length} 个可用模型</Text>}
+        </HStack>
+      </VStack>
+
+      <Text type="supporting">密钥与历史只保存在这台设备的本地存储里，不会上传到任何服务器。</Text>
+    </VStack>
+  );
+
+  const settingsActions = (
+    <VStack gap={2}>
+      <Button label="保存配置" variant="primary" size="lg" width="100%" onClick={handleSaveConfig} />
+      {isDesktop ? undefined : (
+        <Button label="取消" variant="ghost" width="100%" onClick={() => setIsSettingsOpen(false)} />
+      )}
+    </VStack>
+  );
+
+  // -------- Regions --------
+
+  const modeAndPrompt = (
+    <VStack gap={3}>
+      <SegmentedControl value={mode} onChange={setMode} label="生成模式" layout="fill" size="lg">
+        <SegmentedControlItem value="text" label="文生图" />
+        <SegmentedControlItem value="image" label="图生图" />
+      </SegmentedControl>
+
+      {mode === 'image' && (
+        <VStack gap={3}>
+          <FileInput
+            label="参考图"
+            value={referenceFiles}
+            onChange={handleFileInputChange}
+            accept="image/*"
+            isMultiple
+            mode="dropzone"
+            hasAutoFocus={false}
+            placeholder={references.length ? '点击或拖入图片继续添加' : '点击或拖入图片上传参考图'}
+            description={
+              references.length
+                ? `已选 ${references.length} 张，图生图会把这些图一起作为参考。`
+                : '支持 JPG / PNG / WebP，可多选；建议不超过 3 张。'
+            }
+          />
+
+          {references.length > 0 && (
+            <VStack gap={2}>
+              <Grid columns={{minWidth: 72, max: 6}} gap={2}>
+                {references.map(reference => (
+                  <Thumbnail
+                    key={reference.id}
+                    src={reference.url}
+                    alt={reference.originalFile?.name || '参考图'}
+                    label={reference.originalFile?.name || '参考图'}
+                    showRemoveOn="always"
+                    onRemove={() => removeReference(reference.id)}
+                    onClick={() => setViewer({src: reference.url, alt: reference.originalFile?.name || '参考图'})}
+                  />
+                ))}
+              </Grid>
+              <HStack hAlign="start">
+                <Button label="清空参考图" variant="ghost" size="sm" icon={<TrashIcon />} onClick={clearReferences} />
+              </HStack>
+            </VStack>
+          )}
+
+          <CheckboxInput
+            label="参考图压缩"
+            description="大图上传前压到 1600 像素长边，节省流量"
+            value={isCompressing}
+            onChange={setIsCompressing}
+          />
+        </VStack>
+      )}
+
+      <TextArea
+        label="提示词"
+        value={prompt}
+        onChange={mode === 'text' ? setTextPrompt : setImagePrompt}
+        placeholder={PROMPT_PLACEHOLDERS[mode]}
+        rows={mode === 'text' ? 6 : 5}
+        description={`${prompt.length} 字`}
+      />
+    </VStack>
+  );
+
+  const sizeAndRatio = (
+    <VStack gap={5}>
+      <VStack gap={2}>
+        <Text type="label">尺寸</Text>
+        <SegmentedControl
+          value={sizeTier}
+          onChange={tier => updateSize(isPresetRatio ? ratio : '16:9', tier)}
+          label="尺寸档位"
+          layout="fill"
+          size="lg">
+          {SIZE_TIERS.map(entry => (
+            <SegmentedControlItem key={entry.tier} value={entry.tier} label={entry.label} />
+          ))}
+        </SegmentedControl>
+      </VStack>
+
+      <VStack gap={2}>
+        <Text type="label">比例</Text>
+        <HStack gap={1} wrap="wrap">
+          {RATIO_PRESETS.map(option => (
+            <Button
+              key={option}
+              label={option}
+              size="sm"
+              variant={ratio === option ? 'primary' : 'secondary'}
+              onClick={() => updateSize(option, sizeTier)}
+            />
+          ))}
+          <Button
+            label={isPresetRatio ? '自定义' : ratio}
+            size="sm"
+            variant={isPresetRatio ? 'ghost' : 'primary'}
+            icon={isPresetRatio ? undefined : <AdjustmentsHorizontalIcon />}
+            onClick={openCustomRatio}
+          />
+        </HStack>
+        <Text type="supporting">
+          {size} px · {SIZE_TIERS.find(entry => entry.tier === sizeTier)?.label} 档
+        </Text>
+      </VStack>
+    </VStack>
+  );
+
+  const countAndQuality = (
+    <VStack gap={5}>
+      <VStack gap={2}>
+        <Text type="label">数量</Text>
+        <SegmentedControl value={String(count)} onChange={value => setCount(Number(value))} label="生成数量" layout="fill" size="lg">
+          {['1', '2', '3', '4'].map(value => (
+            <SegmentedControlItem key={value} value={value} label={value} />
+          ))}
+        </SegmentedControl>
+      </VStack>
+      <VStack gap={2}>
+        <Text type="label">质量</Text>
+        <SegmentedControl value={quality} onChange={setQuality} label="质量" layout="fill" size="lg">
+          {QUALITY_OPTIONS.map(option => (
+            <SegmentedControlItem key={option.value} value={option.value} label={option.label} />
+          ))}
+        </SegmentedControl>
+      </VStack>
+    </VStack>
+  );
+
+  const resultsBlock = results.length > 0 && (
+    <VStack gap={3}>
+      <Heading level={2}>本次结果</Heading>
+      <Grid columns={{minWidth: 280, max: isDesktop ? 2 : 1}} gap={3}>
+        {results.map((image, index) => (
+          <Card key={`${image.filename}-${index}`} padding={0}>
+            <VStack gap={0}>
+              {/* Astryx has no image primitive; the media sits edge-to-edge and
+                  the caption row below carries the actions. */}
+              <img
+                src={image.url}
+                alt={`生成结果 ${index + 1}`}
+                className="studio-image"
+                onClick={() => setViewer(image)}
+              />
+              <HStack gap={2} vAlign="center" paddingBlock={2} paddingInline={3}>
+                <StackItem size="fill">
+                  <Text type="supporting">{formatBytes(image.sizeBytes)}</Text>
+                </StackItem>
+                <Button label="预览" size="sm" variant="ghost" onClick={() => setViewer(image)} />
+                <Button label="保存" size="sm" onClick={() => handleSave(image)} />
+              </HStack>
+            </VStack>
+          </Card>
+        ))}
+      </Grid>
+    </VStack>
+  );
+
+  const progressBlock = (
+    <VStack gap={2}>
+      <Button
+        label="开始生成"
+        variant="primary"
+        size="lg"
+        width="100%"
+        icon={<SparklesIcon />}
+        isLoading={isGenerating}
+        onClick={handleGenerate}
+      />
+      {progress ? (
+        <Card variant="muted">
+          <VStack gap={2}>
+            <HStack gap={2} vAlign="center">
+              <StackItem size="fill">
+                <Text type="label">{progress.label}</Text>
+              </StackItem>
+              <Text type="supporting" hasTabularNumbers>
+                {progress.percent}%
+              </Text>
+            </HStack>
+            <ProgressBar
+              label={progress.label}
+              isLabelHidden
+              value={progress.percent}
+              isIndeterminate={isGenerating}
+              variant={progress.isError ? 'error' : 'accent'}
+            />
+            <Text type="supporting">{progress.detail}</Text>
+          </VStack>
+        </Card>
+      ) : (
+        <Text type="supporting">{status}</Text>
+      )}
+    </VStack>
+  );
+
+  const historyRows = history.length === 0 ? (
+    <EmptyState
+      title="还没有生成历史"
+      description="生成成功的图片会自动保存在这里，点击缩略图可以放大查看。"
+      icon={<ClockIcon />}
+      isCompact
+    />
+  ) : (
+    <List hasDividers density="compact">
+      {history.map(entry => (
+        <ListItem
+          key={entry.id}
+          label={`${entry.mode === 'image' ? '图生图' : '文生图'} · ${entry.size || ''}`}
+          description={
+            entry.error || entry.prompt ? (
+              <Text type="supporting" maxLines={3}>
+                {entry.error || entry.prompt}
+              </Text>
+            ) : undefined
+          }
+          startContent={
+            entry.images?.[0] ? (
+              <Thumbnail src={entry.images[0].url} alt="历史图片" onClick={() => setViewer(entry.images[0])} />
+            ) : (
+              <Icon
+                icon={entry.status === 'success' ? CheckCircleIcon : ExclamationCircleIcon}
+                color={entry.status === 'success' ? 'success' : 'error'}
+              />
+            )
+          }
+          endContent={
+            <Badge
+              label={entry.status === 'success' ? '成功' : '失败'}
+              variant={entry.status === 'success' ? 'success' : 'error'}
+            />
+          }
+        />
+      ))}
+    </List>
+  );
+
+  const historyBlock = (
+    <VStack gap={3}>
+      <HStack gap={2} vAlign="center">
+        <StackItem size="fill">
+          <Heading level={2}>历史</Heading>
+        </StackItem>
+        {history.length > 0 && <Button label="清空" size="sm" variant="ghost" onClick={handleClearHistory} />}
+      </HStack>
+      {historyRows}
+    </VStack>
+  );
+
+  const generationColumn = (
+    <>
+      {/* Grouped under one heading so the form reads as one object instead of a
+          run of unrelated dividers. */}
+      <VStack gap={5}>
+        <VStack gap={1}>
+          <Heading level={2}>生成</Heading>
+          <Text type="supporting">选模式、写提示词，再调尺寸和数量。</Text>
+        </VStack>
+        {modeAndPrompt}
+      </VStack>
+
+      <Divider />
+
+      <VStack gap={5}>
+        <VStack gap={1}>
+          <Heading level={2}>输出参数</Heading>
+          <Text type="supporting">尺寸、比例、数量与质量决定这次请求的规格。</Text>
+        </VStack>
+        <Grid columns={{minWidth: 280, max: 2}} gap={5}>
+          {sizeAndRatio}
+          {countAndQuality}
+        </Grid>
+      </VStack>
+
+      <Divider />
+
+      {progressBlock}
+      {resultsBlock}
+
+      {isDesktop ? undefined : (
+        <>
+          <Divider />
+          {historyBlock}
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
       <Layout
         height="fill"
-        contentWidth={720}
         padding={2}
         header={
-          <LayoutHeader>
+          <LayoutHeader paddingBlockEnd={2}>
             <HStack vAlign="center" gap={3}>
               <StackItem size="fill">
                 {/* The page title stays the single h1 for assistive tech, drawn as
-                    the small studio label the compact header needs. */}
+                    the studio label the compact header needs. */}
                 <Heading level={1} weight="normal" color="secondary">
                   <Text type="label" color="secondary">
                     Image Studio
                   </Text>
                 </Heading>
               </StackItem>
+              {isDesktop ? (
+                <Button
+                  label="打开图片目录"
+                  variant="secondary"
+                  size="sm"
+                  icon={<ArrowTopRightOnSquareIcon />}
+                  onClick={() => window.open('/outputs', '_blank', 'noopener')}
+                />
+              ) : undefined}
               <IconButton
                 label="设置"
                 icon={<SettingsIcon />}
@@ -389,266 +784,28 @@ export default function EditorPage() {
           </LayoutHeader>
         }
         content={
-          <LayoutContent padding={2}>
-            <VStack gap={4}>
-              {/* -------- Mode + prompt -------- */}
-              <VStack gap={3}>
-                <SegmentedControl value={mode} onChange={setMode} label="生成模式" layout="fill">
-                  <SegmentedControlItem value="text" label="文生图" />
-                  <SegmentedControlItem value="image" label="图生图" />
-                </SegmentedControl>
-
-                {mode === 'image' && (
-                  <VStack gap={3}>
-                    <FileInput
-                      label="参考图"
-                      value={referenceFiles}
-                      onChange={handleFileInputChange}
-                      accept="image/*"
-                      isMultiple
-                      mode="dropzone"
-                      hasAutoFocus={false}
-                      placeholder={references.length ? '点击或拖入图片继续添加' : '点击或拖入图片上传参考图'}
-                      description={
-                        references.length
-                          ? `已选 ${references.length} 张，图生图会把这些图一起作为参考。`
-                          : '支持 JPG / PNG / WebP，可多选；建议不超过 3 张。'
-                      }
-                    />
-
-                    {references.length > 0 && (
-                      <VStack gap={2}>
-                        <Grid columns={{minWidth: 72, max: 6}} gap={2}>
-                          {references.map(reference => (
-                            <Thumbnail
-                              key={reference.id}
-                              src={reference.url}
-                              alt={reference.originalFile?.name || '参考图'}
-                              label={reference.originalFile?.name || '参考图'}
-                              showRemoveOn="always"
-                              onRemove={() => removeReference(reference.id)}
-                              onClick={() =>
-                                setViewer({src: reference.url, alt: reference.originalFile?.name || '参考图'})
-                              }
-                            />
-                          ))}
-                        </Grid>
-                        <HStack hAlign="start">
-                          <Button
-                            label="清空参考图"
-                            variant="ghost"
-                            size="sm"
-                            icon={<TrashIcon />}
-                            onClick={clearReferences}
-                          />
-                        </HStack>
-                      </VStack>
-                    )}
-
-                    <CheckboxInput
-                      label="参考图压缩"
-                      description="大图上传前压到 1600 像素长边，节省流量"
-                      value={isCompressing}
-                      onChange={setIsCompressing}
-                    />
-                  </VStack>
-                )}
-
-                <TextArea
-                  label="提示词"
-                  value={prompt}
-                  onChange={mode === 'text' ? setTextPrompt : setImagePrompt}
-                  placeholder={PROMPT_PLACEHOLDERS[mode]}
-                  rows={mode === 'text' ? 6 : 5}
-                  description={`${prompt.length} 字`}
-                />
-              </VStack>
-
-              {/* -------- Size -------- */}
-              <Section padding={0} dividers={['top']}>
-                <VStack gap={4} paddingBlock={4}>
-                  <VStack gap={2}>
-                    <Text type="label">尺寸</Text>
-                    <SegmentedControl
-                      value={sizeTier}
-                      onChange={tier => updateSize(isPresetRatio ? ratio : '16:9', tier)}
-                      label="尺寸档位"
-                      layout="fill">
-                      {SIZE_TIERS.map(entry => (
-                        <SegmentedControlItem key={entry.tier} value={entry.tier} label={entry.label} />
-                      ))}
-                    </SegmentedControl>
-                  </VStack>
-
-                  <VStack gap={2}>
-                    <Text type="label">比例</Text>
-                    <HStack gap={1} wrap="wrap">
-                      {RATIO_PRESETS.map(option => (
-                        <Button
-                          key={option}
-                          label={option}
-                          size="sm"
-                          variant={ratio === option ? 'primary' : 'secondary'}
-                          onClick={() => updateSize(option, sizeTier)}
-                        />
-                      ))}
-                      <Button
-                        label={isPresetRatio ? '自定义' : ratio}
-                        size="sm"
-                        variant={isPresetRatio ? 'ghost' : 'primary'}
-                        icon={isPresetRatio ? undefined : <AdjustmentsHorizontalIcon />}
-                        onClick={openCustomRatio}
-                      />
-                    </HStack>
-                  </VStack>
-                </VStack>
-              </Section>
-
-              {/* -------- Quantity + quality -------- */}
-              <Section padding={0} dividers={['top']}>
-                <VStack gap={4} paddingBlock={4}>
-                  <VStack gap={2}>
-                    <Text type="label">数量</Text>
-                    <SegmentedControl
-                      value={String(count)}
-                      onChange={value => setCount(Number(value))}
-                      label="生成数量"
-                      layout="fill">
-                      {['1', '2', '3', '4'].map(value => (
-                        <SegmentedControlItem key={value} value={value} label={value} />
-                      ))}
-                    </SegmentedControl>
-                  </VStack>
-
-                  <VStack gap={2}>
-                    <Text type="label">质量</Text>
-                    <SegmentedControl value={quality} onChange={setQuality} label="质量" layout="fill">
-                      {QUALITY_OPTIONS.map(option => (
-                        <SegmentedControlItem key={option.value} value={option.value} label={option.label} />
-                      ))}
-                    </SegmentedControl>
-                  </VStack>
-                </VStack>
-              </Section>
-
-              {/* -------- Action + progress -------- */}
-              <VStack gap={2}>
-                <Button
-                  label="开始生成"
-                  variant="primary"
-                  size="lg"
-                  width="100%"
-                  icon={<SparklesIcon />}
-                  isLoading={isGenerating}
-                  onClick={handleGenerate}
-                />
-                {progress ? (
-                  <Card variant="muted">
-                    <VStack gap={2}>
-                      <HStack gap={2} vAlign="center">
-                        <StackItem size="fill">
-                          <Text type="label">{progress.label}</Text>
-                        </StackItem>
-                        <Text type="supporting" hasTabularNumbers>
-                          {progress.percent}%
-                        </Text>
-                      </HStack>
-                      <ProgressBar
-                        label={progress.label}
-                        isLabelHidden
-                        value={progress.percent}
-                        isIndeterminate={isGenerating}
-                        variant={progress.isError ? 'error' : 'accent'}
-                      />
-                      <Text type="supporting">{progress.detail}</Text>
-                    </VStack>
-                  </Card>
-                ) : (
-                  <Text type="supporting">{status}</Text>
-                )}
-              </VStack>
-
-              {results.length > 0 && (
-                <VStack gap={3} paddingBlockStart={2}>
-                  <Heading level={2}>本次结果</Heading>
-                  <VStack gap={3}>
-                    {results.map((image, index) => (
-                      <Card key={`${image.filename}-${index}`} padding={0}>
-                        <VStack gap={0}>
-                          {/* Astryx has no image primitive; the media sits edge-to-edge
-                              and the caption row below carries the actions. */}
-                          <img
-                            src={image.url}
-                            alt={`生成结果 ${index + 1}`}
-                            className="studio-image"
-                            onClick={() => setViewer(image)}
-                          />
-                          <HStack gap={2} vAlign="center" paddingBlock={2} paddingInline={3}>
-                            <StackItem size="fill">
-                              <Text type="supporting">{formatBytes(image.sizeBytes)}</Text>
-                            </StackItem>
-                            <Button label="预览" size="sm" variant="ghost" onClick={() => setViewer(image)} />
-                            <Button label="保存" size="sm" onClick={() => handleSave(image)} />
-                          </HStack>
-                        </VStack>
-                      </Card>
-                    ))}
-                  </VStack>
-                </VStack>
-              )}
-
-              <Section padding={0} dividers={['top']}>
-                <VStack gap={3} paddingBlock={4}>
-                  <HStack gap={2} vAlign="center">
-                    <StackItem size="fill">
-                      <Heading level={2}>历史</Heading>
-                    </StackItem>
-                    {history.length > 0 && (
-                      <Button label="清空" size="sm" variant="ghost" onClick={handleClearHistory} />
-                    )}
-                  </HStack>
-                  {history.length === 0 ? (
-                    <EmptyState
-                      title="还没有生成历史"
-                      description="生成成功的图片会自动保存在这里，点击缩略图可以放大查看。"
-                      icon={<ClockIcon />}
-                      isCompact
-                    />
-                  ) : (
-                    <List hasDividers density="compact">
-                      {history.map(entry => (
-                        <ListItem
-                          key={entry.id}
-                          label={`${entry.mode === 'image' ? '图生图' : '文生图'} · ${entry.size || ''}`}
-                          description={entry.error || entry.prompt || ''}
-                          startContent={
-                            entry.images?.[0] ? (
-                              <Thumbnail
-                                src={entry.images[0].url}
-                                alt="历史图片"
-                                onClick={() => setViewer(entry.images[0])}
-                              />
-                            ) : (
-                              <Icon
-                                icon={entry.status === 'success' ? CheckCircleIcon : ExclamationCircleIcon}
-                                color={entry.status === 'success' ? 'success' : 'error'}
-                              />
-                            )
-                          }
-                          endContent={
-                            <Badge
-                              label={entry.status === 'success' ? '成功' : '失败'}
-                              variant={entry.status === 'success' ? 'success' : 'error'}
-                            />
-                          }
-                        />
-                      ))}
-                    </List>
-                  )}
-                </VStack>
-              </Section>
-            </VStack>
+          <LayoutContent padding={3}>
+            {/* The div only owns the desktop scroll region and max width; all
+                spacing inside comes from Astryx stacks (see globals.css). */}
+            <div className="studio-column">
+              <VStack gap={6}>{generationColumn}</VStack>
+            </div>
           </LayoutContent>
+        }
+        end={
+          isDesktop ? (
+            <LayoutPanel width={380} hasDivider isScrollable padding={3} label="连接设置与历史" role="complementary">
+              <VStack gap={5}>
+                <VStack gap={3}>
+                  <Heading level={2}>连接设置</Heading>
+                  {settingsForm}
+                  {settingsActions}
+                </VStack>
+                <Divider />
+                {historyBlock}
+              </VStack>
+            </LayoutPanel>
+          ) : undefined
         }
         footer={
           // Pinned to the shell's bottom edge so feedback stays visible no matter
@@ -667,107 +824,23 @@ export default function EditorPage() {
         }
       />
 
-      {/* -------- Settings sheet -------- */}
-      <BottomSheet
-        isOpen={isSettingsOpen}
-        onOpenChange={setIsSettingsOpen}
-        label="连接设置"
-        purpose="form"
-        height="tall"
-        padding={0}>
-        <VStack gap={4} padding={4} paddingBlockEnd={2}>
-          <TextInput
-            label="API 地址"
-            value={config.baseUrl}
-            onChange={value => setConfig({...config, baseUrl: value})}
-            placeholder={DEFAULT_CONFIG.baseUrl}
-            autoComplete="off"
-            autoCapitalize="off"
-            inputMode="url"
-            enterKeyHint="next"
-            onEnter={handleDetectModels}
-          />
-          <InputGroup label="API 密钥">
-            <TextInput
-              label="API 密钥"
-              isLabelHidden
-              type={isSecretVisible ? 'text' : 'password'}
-              value={config.apiKey}
-              onChange={value => setConfig({...config, apiKey: value})}
-              autoComplete="off"
-              autoCapitalize="off"
-              enterKeyHint="go"
-              onEnter={handleDetectModels}
-            />
-            <IconButton
-              label={isSecretVisible ? '隐藏密钥' : '显示密钥'}
-              icon={isSecretVisible ? <EyeSlashIcon /> : <EyeIcon />}
-              variant="ghost"
-              onClick={() => setIsSecretVisible(value => !value)}
-            />
-          </InputGroup>
-
-          <VStack gap={2}>
-            {canPickModel ? (
-              <Selector
-                label="模型"
-                options={modelOptions}
-                value={config.model}
-                onChange={value => value && setConfig({...config, model: value})}
-                hasSearch={modelOptions.length > 8}
-                searchPlaceholder="搜索模型..."
-                placeholder="先检测模型"
-                // On phones the anchored popover mis-positions itself inside the
-                // Android WebView, so the list rises as the selector's own sheet
-                // instead; wider screens keep the inline anchored list.
-                presentation={isCoarsePointer ? 'bottom-sheet' : 'popover'}
-                placement="below"
-                description="检测后可在这里直接选择下拉列表中的模型"
-                status={modelStatus}
-              />
-            ) : (
-              <TextInput
-                label="模型"
-                value={config.model}
-                onChange={value => setConfig({...config, model: value})}
-                autoComplete="off"
-                autoCapitalize="off"
-                description="检测到可用模型后，这里会变成下拉选择"
-                status={modelStatus}
-              />
-            )}
-            <HStack gap={2} vAlign="center" wrap="wrap">
-              <Button
-                label="检测模型"
-                variant="secondary"
-                size="sm"
-                isLoading={isDetecting}
-                onClick={handleDetectModels}
-              />
-              {canPickModel && (
-                <Text type="supporting">共 {modelOptions.length} 个可用模型</Text>
-              )}
-            </HStack>
+      {/* -------- Settings sheet (phones only) -------- */}
+      {isDesktop ? undefined : (
+        <BottomSheet
+          isOpen={isSettingsOpen}
+          onOpenChange={setIsSettingsOpen}
+          label="连接设置"
+          purpose="form"
+          height="hug"
+          padding={0}>
+          <VStack gap={4} padding={4} paddingBlockEnd={2}>
+            {settingsForm}
           </VStack>
-
-          <Text type="supporting">密钥与历史只保存在这台设备的本地存储里。</Text>
-        </VStack>
-        <VStack gap={2} paddingBlockStart={2}>
-          <Button
-            label="保存配置"
-            variant="primary"
-            size="lg"
-            width="100%"
-            onClick={handleSaveConfig}
-          />
-          <Button
-            label="取消"
-            variant="ghost"
-            width="100%"
-            onClick={() => setIsSettingsOpen(false)}
-          />
-        </VStack>
-      </BottomSheet>
+          <VStack gap={2} paddingBlockStart={2}>
+            {settingsActions}
+          </VStack>
+        </BottomSheet>
+      )}
 
       {/* -------- Custom ratio sheet -------- */}
       <BottomSheet
@@ -809,12 +882,7 @@ export default function EditorPage() {
           )}
 
           <HStack gap={2}>
-            <Button
-              label="取消"
-              variant="secondary"
-              size="lg"
-              onClick={() => setIsCustomRatioOpen(false)}
-            />
+            <Button label="取消" variant="secondary" size="lg" onClick={() => setIsCustomRatioOpen(false)} />
             <StackItem size="fill">
               <Button
                 label="应用比例"

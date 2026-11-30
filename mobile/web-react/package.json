@@ -3,10 +3,12 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Astryx-based mobile studio UI for GPT-Image2 (builds into mobile/android/app/src/main/assets/www)",
+  "description": "Astryx-based studio UI for GPT-Image2 (served by server.js and packaged into the Android WebView)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:web": "vite build --mode web",
+    "build:all": "npm run build:web && npm run build",
     "preview": "vite preview"
   },
   "dependencies": {

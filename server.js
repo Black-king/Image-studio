@@ -19,6 +19,10 @@ import crypto from "node:crypto";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "public");
+// The Astryx UI (mobile/web-react, built with `npm run build:web`) is the real
+// front end. `public/` is the legacy hand-written page and only answers when no
+// Astryx build exists.
+const WEB_APP_DIR = path.join(__dirname, "mobile", "web-react", "dist");
 const DATA_DIR = path.join(__dirname, "data");
 const OUTPUT_DIR = path.join(__dirname, "outputs", "generated");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
@@ -192,21 +196,46 @@ function httpError(status, message, details) {
   return error;
 }
 
+async function hasWebApp() {
+  return isFile(path.join(WEB_APP_DIR, "index.html"));
+}
+
+async function isFile(target) {
+  try {
+    return (await stat(target)).isFile();
+  } catch {
+    return false;
+  }
+}
+
 async function serveStatic(req, res, pathname) {
   let relativePath = decodeURIComponent(pathname);
   if (relativePath === "/") relativePath = "/index.html";
+
+  // Assets are hashed by Vite, so a rebuild never reuses a URL; still ship
+  // no-store to keep `npm start` predictable after a rebuild.
+  const roots = [PUBLIC_DIR];
+  if (await hasWebApp()) roots.unshift(WEB_APP_DIR);
 
   let filePath;
   if (relativePath.startsWith("/outputs/generated/")) {
     filePath = path.join(__dirname, relativePath.slice(1));
   } else {
-    filePath = path.join(PUBLIC_DIR, relativePath);
+    for (const root of roots) {
+      const candidate = path.join(root, relativePath);
+      if (await isFile(candidate)) {
+        filePath = candidate;
+        break;
+      }
+    }
+    // Unknown paths fall through to the Astryx app so client routes still load.
+    if (!filePath) filePath = path.join(roots[0], "/index.html");
   }
 
   const resolved = path.resolve(filePath);
-  const allowedPublic = resolved.startsWith(path.resolve(PUBLIC_DIR));
-  const allowedOutput = resolved.startsWith(path.resolve(OUTPUT_DIR));
-  if (!allowedPublic && !allowedOutput) {
+  const allowedRoot = (dir) => resolved.startsWith(path.resolve(dir) + path.sep);
+  const allowedOutput = allowedRoot(OUTPUT_DIR);
+  if (!allowedOutput && !roots.some((dir) => allowedRoot(dir))) {
     textResponse(res, 403, "Forbidden");
     return;
   }
@@ -1758,3 +1787,12 @@ const server = http.createServer(route);
 server.listen(port, "127.0.0.1", () => {
   console.log(`GPT-Image2 local studio is running at http://127.0.0.1:${port}`);
 });
+
+// A missing Astryx build silently falls back to the old public/ page, which
+// looks like "my change did nothing"; say so at startup instead.
+if (!(await hasWebApp())) {
+  console.log(
+    "No Astryx build at mobile/web-react/dist - serving the legacy public/ page. " +
+      "Run `npm run build:web` in mobile/web-react to use the new UI.",
+  );
+}

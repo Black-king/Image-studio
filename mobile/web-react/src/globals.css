@@ -44,6 +44,36 @@ body {
   min-height: 0;
 }
 
+/* The generation column of the page. On phones the shell above already scrolls,
+   so it only owns a readable maximum width. From the desktop breakpoint the
+   shell stops scrolling and this column becomes the scrolling region beside the
+   fixed settings/history panel; the breakpoint matches DESKTOP_QUERY in
+   EditorPage.jsx.
+
+   Deliberately layout-only: no gap, no padding, no font rules here. Astryx's
+   components carry their sizing in StyleX classes, and a `gap` or `padding`
+   declared on this ancestor wins over them, which collapsed every button and
+   segmented control to a 24px strip. Spacing belongs to the Astryx stacks
+   inside the column. */
+.studio-column {
+  min-width: 0;
+  max-width: 1180px;
+  overflow-x: clip;
+}
+
+@media (min-width: 1080px) {
+  #root {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .studio-column {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Generated image inside a padding={0} Card: Astryx has no image primitive, so
    the media fills the card's top edge and adopts the card's corner radius. */
 .studio-image {

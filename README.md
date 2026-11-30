@@ -10,11 +10,16 @@
 
 ## 界面预览
 
-以下截图来自 Android 应用实际运行界面。
+桌面版与 Android 版共用同一套 Astryx 界面，只在断点上不同：桌面为主区 + 右侧「连接设置 / 历史」双栏，窄屏收成单列，设置从底部弹出。
 
 <table>
   <tr>
-    <td width="33%" align="center"><img src="mobile/web-react/preview/01-home.png" width="230" alt="文生图主界面"><br><br><sub>提示词、1K/2K/4K、7 种比例 + 自定义、数量与质量</sub></td>
+    <td width="50%" align="center"><img src="mobile/web-react/preview/01-web-desktop.png" width="460" alt="桌面双栏"><br><br><sub>桌面：生成主区 + 设置/历史侧栏</sub></td>
+    <td width="50%" align="center"><img src="mobile/web-react/preview/04-web-desktop-img2img.png" width="460" alt="桌面图生图"><br><br><sub>桌面：图生图上传区与参考图压缩</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="mobile/web-react/preview/02-phone.png" width="230" alt="手机单列"><br><br><sub>手机：单列，历史在底部</sub></td>
+    <td width="50%" align="center"><img src="mobile/web-react/preview/03-phone-settings.png" width="230" alt="手机设置面板"><br><br><sub>手机：设置从底部弹出</sub></td>
   </tr>
 </table>
 
@@ -22,15 +27,13 @@
 
 ## 功能
 
-**桌面版（`server.js`）**
+**桌面版（`server.js` + `mobile/web-react` 构建出的 Astryx 界面）**
 
-- 文生图 / 图生图切换，图生图支持单图与多图参考
-- 可配置 API 地址、密钥、模型名
-- 尺寸：`auto`、常用尺寸、2K、4K、自定义宽高（自动对齐到 16 的倍数）
-- 单次出图数量、输出格式、输出质量
-- 提示词模板分组 / 保存 / 套用 / 编辑 / 删除
-- 生成历史长期保留，成功与失败都记录，失败带上游错误详情
-- 结果图片保存到本地，支持大图预览与下载
+- 与 Android 版**同一套 Astryx 界面与主题**，桌面为「生成 + 连接设置/历史」双栏，窄屏自动收成单列
+- 文生图 / 图生图切换，图生图支持多图参考、拖放上传与上传前压缩
+- 可配置 API 地址、密钥、模型名（浏览器直连上游，密钥只存在浏览器 localStorage）
+- 尺寸：1K / 2K / 4K，比例预设 7 种 + 自定义比例，数量 1–4 本地并行 fan-out，质量 5 档
+- 历史记录保存在浏览器本地，成功与失败都保留
 
 **Android 版（`mobile/`）**
 
@@ -50,19 +53,21 @@
 .
 ├─ server.js                  # 桌面版本地服务（无第三方依赖）
 ├─ package.json
-├─ public/                    # 桌面版前端（HTML/CSS/JS）
+├─ public/                    # 旧版手写前端（仅在新构建产物不存在时兜底）
 ├─ data/
-│  ├─ templates.json          # 默认提示词模板（随仓库发布）
+│  ├─ templates.json          # 旧版提示词模板数据（新界面已不再使用）
 │  ├─ config.json             # 本地 API 配置（已忽略，不提交）
 │  └─ history.json            # 本地生成历史（已忽略，不提交）
 ├─ scripts/
 │  └─ setup-android-toolchain.ps1
 ├─ mobile/
-│  ├─ web-react/              # ★ Android 界面源码（React + Astryx）
+│  ├─ web-react/              # ★ 唯一的界面源码（React + Astryx），桌面与 Android 共用
 │  │  ├─ src/                 # EditorPage.jsx / api.js / globals.css ...
 │  │  ├─ themes/studio/       # 基于 neutral 派生的 studio 主题
+│  │  ├─ dist/                # Web 构建产物，server.js 直接服务（已忽略，不提交）
 │  │  ├─ preview/             # 界面截图
-│  │  └─ vite.config.js       # 构建到 Android assets（IIFE + 内联 CSS）
+│  │  ├─ scripts/             # preview.mjs 截图、measure.mjs 布局溢出检查
+│  │  └─ vite.config.js       # 默认构建到 Android assets；--mode web 构建到 dist
 │  ├─ android/                # Android 工程（WebView 壳 + Java 桥接）
 │  ├─ build-android.ps1       # 构建 Web 资源 + 打 APK
 │  └─ sync-android-assets.ps1 # 校验 / 重建 WebView 资源
@@ -77,9 +82,11 @@
 环境：Node.js 18+（推荐 20+）。本项目没有 npm 依赖，无需 `npm install`。
 
 ```powershell
+cd mobile\web-react
+npm install
+npm run build:web    # 构建到 mobile/web-react/dist，server.js 直接服务
+cd ..\..
 node server.js
-# 或
-npm start
 ```
 
 打开 <http://127.0.0.1:8787>。端口被占用时可指定：
@@ -88,15 +95,15 @@ npm start
 $env:PORT=8790; node server.js
 ```
 
-首次使用在页面顶部填写：
+`server.js` 优先服务 `mobile/web-react/dist`；只有该目录不存在时才回退到旧的 `public/` 页面。想换回旧界面，删掉 `dist` 目录即可。
+
+首次使用在页面右上角「连接设置」（窄屏点齿轮按钮，从底部弹出）填写：
 
 | 字段 | 示例 |
 | --- | --- |
 | API 地址 | `https://api.openai.com/v1`，或你的兼容接口 |
-| API 密钥 | 你的密钥 |
+| API 密钥 | 你的密钥（只保存在浏览器 localStorage，不会写到服务端文件） |
 | 模型 | `gpt-image-2.5-sunburst` |
-
-保存后写入 `data/config.json`（**该文件不会提交到 Git**）。
 
 ---
 
@@ -120,13 +127,15 @@ mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```powershell
 cd mobile\web-react
 npm install
-npm run dev      # 浏览器里调试界面
-npm run build    # 写入 mobile/android/app/src/main/assets/www
+npm run dev          # 浏览器里调试界面（手机尺寸与桌面尺寸都能直接看）
+npm run build        # 写入 mobile/android/app/src/main/assets/www
+npm run build:web    # 写入 mobile/web-react/dist，供 server.js 使用
+npm run build:all    # 两个目标一起构建
 ```
 
 ## API 约定
 
-桌面版服务转发到：
+桌面版与 Android 版都从浏览器 / WebView 直连上游：
 
 ```text
 {baseUrl}/images/generations   # 文生图
@@ -154,8 +163,9 @@ npm run build    # 写入 mobile/android/app/src/main/assets/www
 - 同步：`data[].b64_json` / `data[].url`
 - Responses 风格：`output[].type === "image_generation_call"` 且带 `result`
 
-### 桌面版本地接口
+### 桌面版本地接口（旧版遗留，新界面不再调用）
 
+新界面直连上游，不使用这些接口；它们只服务旧的 `public/` 页面：
 `GET/POST /api/config`、`GET/POST /api/templates`、`PUT/DELETE /api/templates/:id`、
 `GET /api/history`、`DELETE /api/history`、`DELETE /api/history/:id`、
 `GET /api/search`、`POST /api/generate`。
@@ -164,7 +174,7 @@ npm run build    # 写入 mobile/android/app/src/main/assets/www
 
 ## 安全与隐私
 
-- **仓库内不含任何密钥**。密钥只保存在本地：桌面版在 `data/config.json`，Android 版在 WebView 的 localStorage。
+- **仓库内不含任何密钥**。桌面版与 Android 版的密钥与历史都只保存在浏览器 / WebView 的 localStorage，不会写入磁盘文件，也不会发给本项目的服务端。
 
 ## 常见问题
 
@@ -174,7 +184,9 @@ npm run build    # 写入 mobile/android/app/src/main/assets/www
 
 **装了新 APK 界面没变**：确认安装包时间戳是目标版本；桌面图标有缓存，可重启桌面或重新添加快捷方式。若签名不一致需先卸载旧版。
 
-**桌面下载没反应**：图片已保存在 `outputs/generated/`，可直接到该目录取用。
+**桌面下载没反应**：浏览器下载可能被拦截，可到下载设置里放行本机地址；Android 版直接保存到相册。
+
+**改了界面但刷新没变**：`server.js` 服务的是 `mobile/web-react/dist`，改完源码要跑 `npm run build:web`。想回到旧界面就删掉这个目录。
 
 ---
 
