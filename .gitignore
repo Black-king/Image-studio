@@ -1,0 +1,46 @@
+# ---------- Secrets and local user data ----------
+# Never commit real credentials or personal generation history.
+data/config.json
+data/history.json
+.env
+.env.*
+*.pem
+*.keystore
+*.jks
+
+# ---------- Generated artifacts ----------
+outputs/
+output/
+generated/
+tmp/
+*.apk
+*.aab
+
+# ---------- Build caches and toolchains ----------
+# These are large and machine-specific (hundreds of MB).
+.gradle-local/
+.gradle-project-cache/
+.gradle-project-cache-temp/
+.gradle/
+android-build-temp/
+.toolchain/
+.android-local/
+.mindfs/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+
+# ---------- Logs and OS/editor files ----------
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# ---------- Android build output ----------
+build/
+.gradle/
+local.properties
+
+# ---------- Superseded UI (kept locally for reference) ----------
+mobile/web/

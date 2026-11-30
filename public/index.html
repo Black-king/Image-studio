@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GPT-Image2 Local Studio</title>
+    <link rel="stylesheet" href="/styles.css?v=20260522-image2-all" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Local Image Studio</p>
+          <h1>GPT-Image2 生图工作台</h1>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel generator-panel">
+          <div class="section-title">
+            <div>
+              <h2>生成</h2>
+              <p>配置接口、写提示词、上传参考图，然后生成。</p>
+            </div>
+            <div class="mode-toggle" role="tablist" aria-label="生成模式">
+              <button class="active" data-mode="text" type="button">文生图</button>
+              <button data-mode="image" type="button">图生图</button>
+            </div>
+          </div>
+
+          <form id="configForm" class="config-grid">
+            <label>
+              API 地址
+              <input id="baseUrl" name="baseUrl" autocomplete="off" placeholder="https://api.openai.com/v1" />
+            </label>
+            <label>
+              API 密钥
+              <div class="secret-field">
+                <input id="apiKey" name="apiKey" type="password" autocomplete="off" />
+                <button id="toggleSecret" type="button" title="显示或隐藏密钥">显示</button>
+              </div>
+            </label>
+            <label>
+              代理地址
+              <input id="proxyUrl" name="proxyUrl" autocomplete="off" placeholder="http://127.0.0.1:7890，留空直连" />
+            </label>
+            <label>
+              模型
+              <div class="model-picker">
+                <select id="model" name="model">
+                  <option value="gpt-image-2.5-sunburst">gpt-image-2.5-sunburst</option>
+                </select>
+                <button id="detectModels" class="secondary-button" type="button">检测模型</button>
+              </div>
+              <small id="modelStatus" class="field-hint">填写 API 地址和密钥后检测可用模型</small>
+            </label>
+            <button class="secondary-button save-config" type="submit">保存配置</button>
+          </form>
+
+          <div class="prompt-card text-prompt">
+            <div class="field-head">
+              <label for="textPrompt">文生图提示词</label>
+              <button
+                class="ghost-button"
+                id="saveTextTemplate"
+                type="button"
+                data-template-source="text"
+                onclick="window.openTemplateDialogFromButton?.('text')"
+              >
+                保存为模板
+              </button>
+            </div>
+            <textarea
+              id="textPrompt"
+              rows="8"
+              placeholder="例如：一只戴着宇航员头盔的橘猫，坐在月球表面，电影感光影，高细节，无文字"
+            ></textarea>
+          </div>
+
+          <div class="prompt-card image-prompt hidden">
+            <div class="upload-zone" id="uploadZone">
+              <input id="imageInput" type="file" accept="image/*" multiple />
+              <div>
+                <strong>拖拽参考图到这里</strong>
+                <span>支持单图和多图参考，点击也可选择文件。</span>
+              </div>
+            </div>
+            <div id="referenceList" class="reference-list"></div>
+            <div class="field-head">
+              <label for="imagePrompt">图生图提示词</label>
+              <button
+                class="ghost-button"
+                id="saveImageTemplate"
+                type="button"
+                data-template-source="image"
+                onclick="window.openTemplateDialogFromButton?.('image')"
+              >
+                保存为模板
+              </button>
+            </div>
+            <textarea
+              id="imagePrompt"
+              rows="7"
+              placeholder="例如：保持参考图主体与构图，改成月球基地场景，增强真实材质和柔和边缘光"
+            ></textarea>
+          </div>
+
+          <div class="params-grid">
+            <label>
+              尺寸
+              <div class="segmented-control size-presets" role="group" aria-label="尺寸">
+                <button type="button" data-tier="1k" data-size="1024x1024">1K</button>
+                <button type="button" data-tier="2k" data-size="2048x2048">2K</button>
+                <button type="button" data-tier="4k" data-size="3840x2160" class="active">4K</button>
+                <button type="button" data-size="custom">自定义</button>
+              </div>
+              <select id="sizeMode" class="visually-hidden">
+                <option value="auto">auto 自动</option>
+                <option value="1024x1024">1024 x 1024</option>
+                <option value="1536x1024">1536 x 1024 横图</option>
+                <option value="1024x1536">1024 x 1536 竖图</option>
+                <option value="1600x1200">1600 x 1200 4:3</option>
+                <option value="1200x1600">1200 x 1600 3:4</option>
+                <option value="2048x2048">2K 方图 2048</option>
+                <option value="2048x1360">2K 横图 3:2</option>
+                <option value="1360x2048">2K 竖图 2:3</option>
+                <option value="2048x1152">2K 横图 16:9</option>
+                <option value="1152x2048">2K 竖图 9:16</option>
+                <option value="3840x2160" selected>4K 横图 16:9</option>
+                <option value="2160x3840">4K 竖图 9:16</option>
+                <option value="custom">自定义宽高</option>
+              </select>
+            </label>
+            <label class="ratio-field">
+              比例
+              <div class="ratio-grid" role="group" aria-label="比例">
+                <button type="button" data-ratio="1:1">1:1</button>
+                <button type="button" data-ratio="16:9" class="active">16:9</button>
+                <button type="button" data-ratio="9:16">9:16</button>
+                <button type="button" data-ratio="4:3">4:3</button>
+                <button type="button" data-ratio="3:4">3:4</button>
+                <button type="button" data-ratio="3:2">3:2</button>
+                <button type="button" data-ratio="2:3">2:3</button>
+                <button type="button" data-ratio="5:4">5:4</button>
+                <button type="button" data-ratio="4:5">4:5</button>
+                <button type="button" data-ratio="21:9">21:9</button>
+                <button type="button" data-ratio="9:21">9:21</button>
+                <button type="button" data-ratio="2:1">2:1</button>
+                <button type="button" data-ratio="1:2">1:2</button>
+                <button type="button" data-ratio="custom">自定义</button>
+              </div>
+            </label>
+            <div class="custom-size-fields hidden">
+              <label>
+                宽度
+                <input id="customWidth" type="number" min="256" max="3840" step="16" value="3840" />
+              </label>
+              <label>
+                高度
+                <input id="customHeight" type="number" min="256" max="3840" step="16" value="2160" />
+              </label>
+            </div>
+            <label>
+              数量
+              <input id="count" type="number" min="1" max="8" value="1" />
+            </label>
+          </div>
+
+          <div class="params-grid advanced-params">
+            <label>
+              质量
+              <div class="segmented-control quality-presets" role="group" aria-label="质量">
+                <button type="button" data-quality="auto">自动</button>
+                <button type="button" data-quality="ultra">超高</button>
+                <button type="button" data-quality="high" class="active">高</button>
+                <button type="button" data-quality="medium">中</button>
+                <button type="button" data-quality="low">低</button>
+              </div>
+              <select id="quality" class="visually-hidden">
+                <option value="auto">自动</option>
+                <option value="ultra">超高</option>
+                <option value="high" selected>高</option>
+                <option value="medium">中</option>
+                <option value="low">低</option>
+              </select>
+            </label>
+            <label class="visually-hidden">
+              格式
+              <input id="outputFormat" type="hidden" value="png" />
+            </label>
+            <label class="checkbox-field">
+              <input id="optimizeReferences" type="checkbox" checked />
+              <span class="checkbox-copy">
+                <span>参考图无损优化</span>
+                <small>上传图片较大时建议开启</small>
+              </span>
+            </label>
+          </div>
+
+          <p id="modelHint" class="model-hint">
+            当前仅使用 gpt-image-2.5-sunburst；尺寸、质量和格式参数会直接传给你的上游接口。
+          </p>
+
+          <div class="action-row">
+            <button id="generateButton" class="primary-button" type="button">开始生成</button>
+            <button id="openOutputButton" class="secondary-button" type="button">打开图片目录</button>
+            <span id="statusText" class="status-text">准备就绪</span>
+          </div>
+          <div id="progressPanel" class="progress-panel hidden" aria-live="polite">
+            <div class="progress-head">
+              <span id="progressLabel">准备请求...</span>
+              <span id="progressPercent">0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <p id="progressDetail">正在整理参数。</p>
+          </div>
+
+          <div id="resultGrid" class="result-grid"></div>
+        </section>
+
+        <aside class="side-stack">
+          <section class="panel">
+            <div class="section-title compact">
+              <div>
+                <h2>模板</h2>
+                <p>分组管理与一键套用。</p>
+              </div>
+              <button id="newGroupButton" class="icon-button" type="button" title="新增分组">+</button>
+            </div>
+
+            <div class="template-tools">
+              <select id="groupSelect"></select>
+              <button id="renameGroupButton" class="secondary-button" type="button">重命名</button>
+              <button id="deleteGroupButton" class="secondary-button danger" type="button">删除</button>
+            </div>
+
+            <div class="template-editor">
+              <input id="templateName" placeholder="模板名称" />
+              <select id="templateGroup"></select>
+              <textarea id="templateContent" rows="4" placeholder="模板内容"></textarea>
+              <button id="addTemplateButton" class="secondary-button" type="button">添加模板</button>
+            </div>
+
+            <div id="templateList" class="item-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-title compact">
+              <div>
+                <h2>历史</h2>
+                <p>成功和失败都会保留。</p>
+              </div>
+              <button id="clearHistoryButton" class="secondary-button danger" type="button">清空</button>
+            </div>
+            <div id="historyList" class="item-list history-list"></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <div id="templateDialog" class="template-dialog hidden" aria-hidden="true">
+      <div class="template-dialog-backdrop" data-template-dialog-close></div>
+      <div class="template-dialog-panel" role="dialog" aria-modal="true" aria-label="保存模板">
+        <div class="template-dialog-head">
+          <div>
+            <strong>保存模板</strong>
+            <span>确认名称、分组和适用模式后保存。</span>
+          </div>
+          <button id="templateDialogClose" class="icon-button viewer-close" type="button" title="关闭">×</button>
+        </div>
+        <div class="template-dialog-body">
+          <label>
+            模板名称
+            <input id="templateDialogName" placeholder="模板名称" />
+          </label>
+          <label>
+            分组
+            <select id="templateDialogGroup"></select>
+          </label>
+          <label>
+            适用模式
+            <select id="templateDialogMode">
+              <option value="text">文生图</option>
+              <option value="image">图生图</option>
+              <option value="both">通用</option>
+            </select>
+          </label>
+          <label class="template-dialog-content">
+            模板内容
+            <textarea id="templateDialogContent" rows="7"></textarea>
+          </label>
+        </div>
+        <div class="template-dialog-actions">
+          <button id="templateDialogCancel" class="secondary-button" type="button">取消</button>
+          <button id="templateDialogSave" class="primary-button" type="button">保存模板</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="groupDialog" class="template-dialog hidden" aria-hidden="true">
+      <div class="template-dialog-backdrop" data-group-dialog-close></div>
+      <div class="template-dialog-panel compact-dialog" role="dialog" aria-modal="true" aria-label="新增分组">
+        <div class="template-dialog-head">
+          <div>
+            <strong>新增分组</strong>
+            <span>创建后会自动同步到所有模板分组下拉。</span>
+          </div>
+          <button id="groupDialogClose" class="icon-button viewer-close" type="button" title="关闭">×</button>
+        </div>
+        <div class="template-dialog-body single-field">
+          <label>
+            分组名称
+            <input id="groupDialogName" placeholder="例如：古风、产品、头像" />
+          </label>
+        </div>
+        <div class="template-dialog-actions">
+          <button id="groupDialogCancel" class="secondary-button" type="button">取消</button>
+          <button id="groupDialogSave" class="primary-button" type="button">新增分组</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="imageViewer" class="image-viewer hidden" aria-hidden="true">
+      <div class="image-viewer-backdrop" data-viewer-close></div>
+      <div class="image-viewer-panel" role="dialog" aria-modal="true" aria-label="图片预览">
+        <div class="image-viewer-head">
+          <div>
+            <strong id="viewerTitle">图片预览</strong>
+            <span id="viewerMeta"></span>
+          </div>
+          <div class="image-viewer-actions">
+            <button id="viewerDownload" class="secondary-button" type="button">下载</button>
+            <button id="viewerClose" class="icon-button viewer-close" type="button" title="关闭">×</button>
+          </div>
+        </div>
+        <div class="image-viewer-stage">
+          <img id="viewerImage" alt="大图预览" />
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <script src="/app.js?v=20260522-image2-all" type="module"></script>
+  </body>
+</html>

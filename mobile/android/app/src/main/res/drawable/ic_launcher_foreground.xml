@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher art for Image Studio: a framed image mark in the studio theme's ink
+     and accent. The whole mark sits inside the adaptive icon's 66dp safe circle
+     (radius 33 around 54,54) so any launcher mask keeps it intact. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Frame: the image the app produces. -->
+    <path
+        android:fillColor="#0A1317"
+        android:pathData="M38,24h32a13,13 0,0 1,13 13v32a13,13 0,0 1,-13 13h-32a13,13 0,0 1,-13 -13v-32a13,13 0,0 1,13 -13z" />
+    <!-- Sun: generation. -->
+    <path
+        android:fillColor="#0064E0"
+        android:pathData="M69,34a7,7 0,1 1,0 14a7,7 0,1 1,0 -14z" />
+    <!-- Horizon, cut out of the frame. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,67l13,-17l9,11l7,-8l13,16h-42z" />
+</vector>

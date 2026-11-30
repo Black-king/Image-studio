@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-API-26 launcher icon (no adaptive-icon support): the same studio mark
+     flattened onto one rounded accent tile. Simple shapes only, so it still
+     reads at small launcher sizes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0064E0"
+        android:pathData="M32,6h44a18,18 0,0 1,18 18v60a18,18 0,0 1,-18 18h-44a18,18 0,0 1,-18 -18v-60a18,18 0,0 1,18 -18z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,28h20a11,11 0,0 1,11 11v26a11,11 0,0 1,-11 11h-20a11,11 0,0 1,-11 -11v-26a11,11 0,0 1,11 -11z" />
+    <path
+        android:fillColor="#0A1317"
+        android:pathData="M38,66l11,-15l8,10l6,-7l11,14h-36z" />
+</vector>

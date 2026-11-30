@@ -1,0 +1,37 @@
+{
+  "groups": [
+    "通用",
+    "人物",
+    "产品",
+    "图生图"
+  ],
+  "templates": [
+    {
+      "id": "template-cinematic-realistic",
+      "name": "电影感写实",
+      "group": "通用",
+      "mode": "both",
+      "content": "高质量写实摄影，电影感光影，主体清晰，细节丰富，自然色彩，无文字，无水印",
+      "createdAt": "2026-05-23T00:00:00.000Z",
+      "updatedAt": "2026-05-23T00:00:00.000Z"
+    },
+    {
+      "id": "template-product-hero",
+      "name": "产品主视觉",
+      "group": "产品",
+      "mode": "text",
+      "content": "现代产品广告主视觉，干净背景，柔和棚拍光，主体居中，材质细节清晰，高级商业摄影质感",
+      "createdAt": "2026-05-23T00:00:00.000Z",
+      "updatedAt": "2026-05-23T00:00:00.000Z"
+    },
+    {
+      "id": "template-reference-style",
+      "name": "参考图风格保持",
+      "group": "图生图",
+      "mode": "image",
+      "content": "保持参考图主体特征和整体构图，优化光影、材质和细节，使画面更精致自然",
+      "createdAt": "2026-05-23T00:00:00.000Z",
+      "updatedAt": "2026-05-23T00:00:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- Matches the Astryx "studio" theme's color.background-body token
+             (#f1f1f1) so the system bars blend with the WebView canvas. -->
+        <item name="android:statusBarColor">#f1f1f1</item>
+        <item name="android:navigationBarColor">#f1f1f1</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

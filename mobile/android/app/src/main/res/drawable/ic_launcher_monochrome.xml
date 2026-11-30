@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon glyph (Android 13+): the same mark as one solid silhouette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M38,24h32a13,13 0,0 1,13 13v32a13,13 0,0 1,-13 13h-32a13,13 0,0 1,-13 -13v-32a13,13 0,0 1,13 -13zM37,67l13,-17l9,11l7,-8l13,16h-42z" />
+</vector>
